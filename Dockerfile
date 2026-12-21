@@ -23,7 +23,7 @@ RUN set -e && \
     fi && \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      bash bubblewrap ca-certificates curl git gosu openssh-client ripgrep tini xz-utils && \
+      bash bubblewrap ca-certificates curl git gosu openssh-client perl ripgrep tini xz-utils && \
     rm -rf /var/lib/apt/lists/* && \
     ARCH="$(dpkg --print-architecture)" && \
     case "${ARCH}" in \
