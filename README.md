@@ -86,7 +86,7 @@ docker compose pull && docker compose up -d
 ## 实现说明
 
 - `dsh` 只监听容器内 `127.0.0.1:3080`,Caddy 在 `:PORT` 提供 HTTP、压缩、可选 basic auth。
-- 免 token:构建/安装 dsh 后由 `patch-dsh.sh` 给 `dsh-client-connection` 的 `isAuthenticated()` 加一行 `DSH_AUTH_PROXY=1` 时直接放行(与 1Panel 镜像同思路)。补丁没匹配到时安装失败,不会产出未打补丁的版本。
+- 免 token:构建/安装 dsh 后由 `patch-dsh.sh` 在 `dsh-client-connection` 里额外注册一个认证 provider,只有携带 Caddy 注入的随机 `X-Dsh-Proxy-Token` 头(或对 `127.0.0.1:3080/` 的容器内健康检查)才放行(与 1Panel 镜像同思路)。补丁没匹配到时安装失败,不会产出未打补丁的版本。
 - `--trusted-host` 不支持通配符,所以 Caddy 把所有请求的 `Host` 改写为 `127.0.0.1:3080`、去掉 `Origin`;跨站写请求(`/api` 下 Origin 与当前 host 不符或 `Sec-Fetch-Site: cross-site`)由 Caddy 返回 403。
 
 ## 安全提示

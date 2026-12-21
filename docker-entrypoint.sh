@@ -36,6 +36,9 @@ cd "$workspace"
 
 install -d -m 0750 -o root -g caddy /run/dsh-auth
 auth_file=/run/dsh-auth/auth.caddy
+# Caddy 反代到 dsh 时注入 X-Dsh-Proxy-Token;随机生成,仅本进程与 Caddy
+# 子进程可见,外部请求伪造不了。dsh 侧的 provider 见 patch-dsh.sh。
+proxy_token="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"
 if [[ -n "$auth_username" ]]; then
   password_hash="$(caddy hash-password --algorithm argon2id --plaintext "$auth_password")"
   printf 'basic_auth argon2id {\n\t%s %s\n}\n' "$auth_username" "$password_hash" >"$auth_file"
@@ -59,14 +62,14 @@ trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-DSH_AUTH_PROXY=1 DSH_TELEMETRY_DISABLED=1 /usr/local/bin/dsh \
+DSH_AUTH_PROXY=1 DSH_PROXY_TOKEN="$proxy_token" DSH_TELEMETRY_DISABLED=1 /usr/local/bin/dsh \
   web --no-open --host 127.0.0.1 --port 3080 &
 dsh_pid=$!
 pids+=("$dsh_pid")
 
 ready=false
 for _ in {1..60}; do
-  if curl -fsS --max-time 2 http://127.0.0.1:3080/ >/dev/null 2>&1; then
+  if curl -fsS --max-time 2 -H "X-Dsh-Proxy-Token: $proxy_token" http://127.0.0.1:3080/ >/dev/null 2>&1; then
     ready=true
     break
   fi
@@ -86,9 +89,11 @@ gosu caddy env \
   XDG_DATA_HOME=/data/caddy \
   XDG_CONFIG_HOME=/data/caddy/config \
   PORT="$port" \
+  DSH_PROXY_TOKEN="$proxy_token" \
   caddy run --config /etc/caddy/Caddyfile --adapter caddyfile &
 caddy_pid=$!
 pids+=("$caddy_pid")
+unset proxy_token
 
 log "DeepSeek Harness is listening on http://0.0.0.0:$port inside the container ($auth_mode)."
 

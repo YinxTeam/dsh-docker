@@ -32,6 +32,8 @@
 			header_up Host 127.0.0.1:3080
 			header_up -Origin
 			header_up -Authorization
+			# 注入随机代理 token,让 dsh 侧的 proxy provider 放行(客户端同名头会被覆盖)
+			header_up X-Dsh-Proxy-Token {env.DSH_PROXY_TOKEN}
 		}
 	}
 }
